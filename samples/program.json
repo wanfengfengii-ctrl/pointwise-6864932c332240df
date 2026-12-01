@@ -1,0 +1,13 @@
+{
+  "program": "社区影展晚场",
+  "guides": [
+    {"guide_id": "甲", "hall": "东厅"},
+    {"guide_id": "乙", "hall": "西厅"}
+  ],
+  "cues": [
+    {"cue_no": 10, "kind": "opening", "guide_id": "甲", "text": "请跟我走"},
+    {"cue_no": 20, "kind": "opening", "guide_id": "乙", "text": "请跟我走"},
+    {"cue_no": 30, "kind": "reference", "template": "到{hall}"},
+    {"cue_no": 40, "kind": "fixed", "text": "请保持通道畅通"}
+  ]
+}
