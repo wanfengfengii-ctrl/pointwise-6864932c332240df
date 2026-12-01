@@ -11,6 +11,16 @@ class Problem(Exception):
         self.status = status
 
 
+class Pending(Exception):
+    """A request that has been accepted but cannot produce a final result yet."""
+
+    status = 202
+
+    def __init__(self, payload=None):
+        super().__init__('pending')
+        self.payload = {'status': 'pending'} if payload is None else payload
+
+
 def fields(data, required, optional=()):
     if not isinstance(data, dict):
         raise Problem('object_required')

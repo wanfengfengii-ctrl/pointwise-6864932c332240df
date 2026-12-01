@@ -3,7 +3,11 @@ import json
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from common import Problem, connect, encode, fields, station_name, write
+from common import Pending, Problem, connect, encode, fields, station_name, write
+from corrections.service import get as correction_get
+from corrections.service import receive as correction_receive
+from corrections.service import register as correction_register
+from corrections.storage import initialize_correction_store
 from handoff.close import close
 from handoff.lookup import read_close
 from handoff.storage import initialize_handoff_store
@@ -36,6 +40,11 @@ CONTROL_ROUTES = {
     '/close': (close, ('session_id', 'request_id'), ()),
     '/read_close': (read_close, ('manifest_id',), ()),
 }
+CORRECTION_ACTIONS = {
+    'register': (correction_register, ('words',)),
+    'receive': (correction_receive, ('terminal',)),
+    'get': (correction_get, ()),
+}
 ROLES = ('all', 'control', 'main', 'backup')
 
 
@@ -50,6 +59,7 @@ def initialize_database(database):
         initialize_show_receipts(db)
         initialize_visible_context(db)
         initialize_handoff_store(db)
+        initialize_correction_store(db)
 
 
 def _load_render_scene(db, session_id):
@@ -68,6 +78,15 @@ def _dispatch(db, role, path, data):
         if role != 'all' and station != role:
             raise Problem('wrong_station', 409)
         return render_cue(db, **data, load_scene=_load_render_scene)
+    if path == '/reader_correction' and role in ('all', 'control'):
+        fields(data, ('session_id', 'show_id', 'request_id', 'action'),
+               ('words', 'terminal'))
+        action = data['action']
+        if action not in CORRECTION_ACTIONS:
+            raise Problem('unknown_action', 404)
+        operation, extra_required = CORRECTION_ACTIONS[action]
+        fields(data, ('session_id', 'show_id', 'request_id', 'action') + extra_required, ())
+        return operation(db, data)
     if role in ('all', 'control') and path in CONTROL_ROUTES:
         operation, required, optional = CONTROL_ROUTES[path]
         fields(data, required, optional)
@@ -106,6 +125,8 @@ class ShowHTTPHandler(BaseHTTPRequestHandler):
             with closing(connect(self.server.database)) as db:
                 payload = _dispatch(db, self.server.role, self.path, data)
             status = 200
+        except Pending as pending:
+            status, payload = pending.status, pending.payload
         except Problem as error:
             status, payload = error.status, {'error': error.code}
         try:

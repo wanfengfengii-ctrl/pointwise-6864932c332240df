@@ -28,7 +28,7 @@ def load_manifest(db, manifest_id):
         return None
     payload = json.loads(row[0])
     lines = tuple(ManifestLine.from_data(item) for item in payload['lines'])
-    return Manifest(payload['session_id'], lines)
+    return Manifest(payload['session_id'], lines, payload.get('reader_correction'))
 
 
 def find_close_receipt(db, session_id, request_id):

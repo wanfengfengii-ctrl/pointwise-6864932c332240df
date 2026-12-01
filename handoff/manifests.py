@@ -24,6 +24,7 @@ class ManifestLine:
 class Manifest:
     session_id: str
     lines: tuple[ManifestLine, ...]
+    reader_correction: dict | None = None
 
 
 def freeze_manifest(db, session_id):
@@ -34,4 +35,24 @@ def freeze_manifest(db, session_id):
         )
         for receipt in list_show_receipts(db, session_id)
     )
-    return Manifest(session_id, lines)
+    reader_correction = _freeze_reader_correction(db, session_id)
+    return Manifest(session_id, lines, reader_correction)
+
+
+def _freeze_reader_correction(db, session_id):
+    from corrections.storage import list_session_corrections
+
+    records = list_session_corrections(db, session_id)
+    received = [record for record in records if record['status'] == 'received']
+    if not received:
+        return None
+    if len(received) > 1:
+        raise RuntimeError('at most one reader correction per show is allowed')
+    record = received[0]
+    return {
+        'show_id': record['show_id'],
+        'correction_id': record['correction_id'],
+        'words': list(record['target_words']),
+        'cut': record['cut'],
+        'reads': record['reads'],
+    }

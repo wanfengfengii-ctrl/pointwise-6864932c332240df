@@ -7,4 +7,8 @@ def read_close(db, manifest_id):
     manifest = load_manifest(db, manifest_id)
     if manifest is None:
         raise Problem('unknown_manifest', 404)
-    return {'manifest_id': manifest_id, **data_of(manifest)}
+    payload = {'manifest_id': manifest_id, 'session_id': manifest.session_id,
+               'lines': data_of(manifest)['lines']}
+    if manifest.reader_correction is not None:
+        payload['reader_correction'] = manifest.reader_correction
+    return payload
